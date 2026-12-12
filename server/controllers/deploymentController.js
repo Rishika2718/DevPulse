@@ -11,11 +11,9 @@ async function createDeployment(req, res, next) {
   await deployment.save();
   res.status(201).json(deployment);
 }
-
 async function getDeployments(req, res, next) {
   const { search, environment, status } = req.query;
   const filter = {};
-
   if (search) {
     const safe = escapeRegExp(search);
     const regex = new RegExp(safe, 'i');
@@ -23,14 +21,11 @@ async function getDeployments(req, res, next) {
   }
   if (environment) filter.environment = environment;
   if (status) filter.status = status;
-
   const data = await Deployment.find(filter).sort({ createdAt: -1 }).lean();
-
   const summary = { total: data.length, Healthy: 0, Degraded: 0, 'Rolled Back': 0 };
   for (const d of data) {
     if (summary.hasOwnProperty(d.status)) summary[d.status]++;
   }
-
   res.json({ summary, data });
 }
 // PATCH /api/deployments/:id/status
@@ -43,7 +38,9 @@ async function updateDeploymentStatus(req, res) {
   if (status === undefined) {
     return res.status(400).json({ message: 'status is required' });
   }
-
+  if ((status === 'Degraded' || status === 'Rolled Back') && !(notes && notes.trim())) {
+    return res.status(400).json({ message: 'Notes are required when status is Degraded or Rolled Back' });
+  }
   const deployment = await Deployment.findById(id);
   if (!deployment) {
     return res.status(404).json({ message: 'Deployment not found' });
