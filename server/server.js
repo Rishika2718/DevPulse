@@ -1,4 +1,7 @@
+// Workaround: some home routers return bad SRV responses to Node's resolver
+require('dns').setServers(['8.8.8.8', '1.1.1.1']);
 require('dotenv').config();
+const connectDB = require('./config/db');
 
 const express = require('express');
 const cors = require('cors');
@@ -23,6 +26,8 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`DevPulse API running on port ${PORT}`);
+connectDB().then(() => {
+  app.listen(PORT, () => {
+    console.log(`DevPulse API running on port ${PORT}`);
+  });
 });
