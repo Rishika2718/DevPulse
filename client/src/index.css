@@ -97,3 +97,22 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
   .sidebar a { margin: 0; white-space: nowrap; }
   .main { padding: 16px; }
 }
+/* Dashboard */
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.metric-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+.metric-label { color: var(--muted); font-size: 13px; }
+.metric-value { font-size: 30px; font-weight: 700; margin-top: 4px; }
+.metric-value.amber { color: var(--amber); }
+.metric-value.red { color: var(--red); }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+.bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+.bar-label { width: 90px; }
+.bar-track { flex: 1; background: var(--bg); border-radius: 999px; height: 10px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; }
+.bar-fill.healthy { background: var(--green); }
+.bar-fill.degraded { background: var(--amber); }
+.bar-fill.rolledback { background: var(--red); }
+.bar-count { width: 30px; text-align: right; color: var(--muted); }
+.env-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.env-row:last-child { border-bottom: none; }
+.env-badges { display: flex; gap: 6px; flex-wrap: wrap; }
