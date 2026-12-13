@@ -338,33 +338,57 @@ Invoke-RestMethod "http://localhost:5000/api/deployments/stats"
 
 Code0 (CodeZero AI IDE, a VS Code extension by Frigga Labs) was used through its OpenRouter connection. The activities below record what actually happened, including where Code0 fell short.
 
-> Fill in every `TODO` from your own Code0 log before submitting. Do not add activities that did not happen.
 
 ### Activity 1 - Mongoose schema with conditional validation
 
 - **Task:** Create the `Deployment` schema with an enum for `environment` and `status`, and make `notes` required only for Degraded and Rolled Back.
-- **How Code0 assisted:** <!-- TODO: paste the exact prompt you sent and the model name --> Code0 read the project and created `server/models/Deployment.js` with the fields, enums, trimming, timestamps and a `pre('validate')` hook for the notes rule.
+- **How Code0 assisted:** Create a Mongoose schema and model for a Deployment with serviceName, version, environment (dev/staging/prod), status (Healthy/Degraded/Rolled Back), deployedBy, and notes. Notes must be required when status is Degraded or Rolled Back. Add timestamps and trim string fields. Code0 read the project and created `server/models/Deployment.js` with the fields, enums, trimming, timestamps and a `pre('validate')` hook for the notes rule.
 - **What I verified independently:** Checked the enums and the conditional rule. Found that the hook used a `next` callback, which can fail with newer Mongoose versions; trimming on enum fields was pointless; there was no default for `notes`; and no indexes. I rewrote the hook without `next`, added `default: ''` and two indexes, then ran a validation script covering five cases (healthy without notes, degraded without notes, blank notes, degraded with notes, invalid environment). All five behaved as expected.
 - **Outcome:** Final schema in `server/models/Deployment.js`.
 
 ### Activity 2 - Controller, routes and error middleware (POST and GET)
 
 - **Task:** Implement `POST /api/deployments`, `GET /api/deployments` with search, filters and summary counts, a 404 handler and a centralized error handler.
-- **How Code0 assisted:** <!-- TODO: paste the exact prompt and model --> Code0 first produced a plan and waited for approval, then generated the controller, routes and both middleware files and wired them into `server.js`. Its first attempts to edit `server.js` failed several times; it then rewrote the file, and one rewrite used a wrong import path before it corrected it.
+- **How Code0 assisted:**  In my Express 5 + Mongoose project, create server/controllers/deploymentController.js with two async handlers: createDeployment (POST, validates and saves a Deployment with serviceName, version, environment, status, deployedBy, notes) and getDeployments (GET, newest first, with optional query params search matching serviceName or deployedBy case-insensitively, environment, and status, all combinable; also return summary counts by status). Also create server/routes/deploymentRoutes.js, server/middleware/notFound.js and server/middleware/errorHandler.js that returns 400 for Mongoose ValidationError and CastError, and 500 otherwise. Use CommonJS. The model is in server/models/Deployment.js.
+
+Code0 first produced a plan and waited for approval, then generated the controller, routes and both middleware files and wired them into `server.js`. Its first attempts to edit `server.js` failed several times; it then rewrote the file, and one rewrite used a wrong import path before it corrected it.
 - **What I verified independently:** Reviewed regex escaping, sort order, field picking from `req.body`, the generic 500 response and middleware order. Found one bug: a POST with no body returned 500 because `req.body` is `undefined` in Express 5; fixed with `req.body || {}`. Tested creation, validation failures, malformed JSON, empty body, filtering, and a search of `(` (no crash).
 - **Outcome:** Working create and list API, committed with the fix.
 
 ### Activity 3 - PATCH, DELETE and dashboard statistics
 
 - **Task:** Status update (with notes rule), delete with id validation, and the stats endpoint using latest-per-service-per-environment logic.
-- **How Code0 assisted:** <!-- TODO: paste the exact prompt and model --> Code0 produced a detailed implementation plan that matched the requirements (`findById` + `save()`, `isValidObjectId` before queries, `/stats` before `/:id`, aggregation with `$sort` and `$group`/`$first`). The free OpenRouter request quota ran out before it could implement the plan.
+- **How Code0 assisted:**
+Approve nothing outside server/. In my Express 5 + Mongoose project, implement the plan for deployment CRUD in CommonJS, using the existing model at server/models/Deployment.js.
+
+Create:
+
+server/controllers/deploymentController.js with async handlers createDeployment and getDeployments.
+createDeployment: pick only serviceName, version, environment, status, deployedBy, notes from req.body (do not pass the whole body), create the document, respond 201 with it.
+getDeployments: optional query params search (case-insensitive match on serviceName OR deployedBy), environment, status, all combinable. Escape regex special characters in search before building the RegExp. Sort by createdAt descending. Respond 200 with { summary, data }, where summary is { total, Healthy, Degraded, 'Rolled Back' } computed for the filtered results, with all three statuses always present (zero if none).
+server/routes/deploymentRoutes.js using express.Router(): GET / and POST /.
+server/middleware/notFound.js: respond 404 with a JSON message.
+server/middleware/errorHandler.js (4-argument Express error handler): 400 with a list of messages for Mongoose ValidationError, 400 for CastError, 400 for malformed JSON bodies (err.type === 'entity.parse.failed'), and otherwise 500 with a generic message that does not leak stack traces or internal error text (log the real error with console.error).
+Update server/server.js: require the routes and both middleware, mount app.use('/api/deployments', deploymentRoutes) after the health-check route, then app.use(notFound) and app.use(errorHandler) after all routes. Do not remove the existing dns.setServers lines or connectDB startup logic.
+
+Do not use try/catch in handlers (Express 5 forwards async errors). Do not touch .env or install packages. Do not run destructive commands.
+
+ Code0 produced a detailed implementation plan that matched the requirements (`findById` + `save()`, `isValidObjectId` before queries, `/stats` before `/:id`, aggregation with `$sort` and `$group`/`$first`). The free OpenRouter request quota ran out before it could implement the plan.
 - **What I verified independently:** I implemented the handlers myself, following that plan. Tested PATCH, malformed and unknown ids, and the stats logic (degraded count dropped to 0 after a newer Healthy deployment and rose to 1 after a newer Degraded one). Testing also revealed that PATCH to Rolled Back succeeded without new notes because an older note existed, so I added a check requiring notes in the PATCH request itself.
 - **Outcome:** All three endpoints working and tested. Implementation written by me; Code0's contribution was the plan.
 
 ### Activity 4 - React deployment form
 
 - **Task:** Build `DeploymentForm.jsx` with client-side validation.
-- **How Code0 assisted:** <!-- TODO: paste the exact prompt and model --> Code0 created the controlled form component with trimmed validation, a conditional notes rule, inline errors, a disabled submit button while submitting, and form reset after a successful submit.
+- **How Code0 assisted:** 
+In my Express 5 + Mongoose project (CommonJS), extend server/controllers/deploymentController.js and server/routes/deploymentRoutes.js. Do not touch .env, do not install packages, do not run destructive commands.
+
+updateDeploymentStatus for PATCH /:id/status: validate the id with mongoose.isValidObjectId and return 400 if malformed; fetch with Deployment.findById and return 404 if not found; set status (and notes if provided) on the document and call save() so the schema's pre-validate hook enforces that notes are required for Degraded and Rolled Back; respond 200 with the updated document. Do not use findByIdAndUpdate.
+deleteDeployment for DELETE /:id: 400 for a malformed id, 404 if not found, otherwise delete and respond 200 with a success message.
+getDashboardStats for GET /stats: using MongoDB aggregation, compute the latest deployment per (serviceName, environment) by sorting on createdAt descending and grouping. Return { totalDeployments, productionReleases, degradedServices, totalRollbacks, environmentHealth, recentActivity, statusDistribution }. degradedServices counts only latest-per-service-per-environment records whose status is Degraded. totalRollbacks counts all records with status Rolled Back. environmentHealth has dev/staging/prod, each with Healthy/Degraded/Rolled Back counts based on latest records. recentActivity is the 5 newest deployments.
+Register the routes, making sure GET /stats is declared before /:id routes.
+
+ Code0 created the controlled form component with trimmed validation, a conditional notes rule, inline errors, a disabled submit button while submitting, and form reset after a successful submit.
 - **What I verified independently:** Reviewed validation, label/input links and reset behavior. Added `noValidate` so the custom inline messages appear instead of browser popups, and a hint under Notes. The page re-throws submit errors so the form keeps its data when a save fails. Tested in the browser.
 - **Outcome:** Form integrated into the Deployments page.
 
